@@ -27,16 +27,16 @@ const navigation = [
      { name: "POS System", href: "/dashboard/pos", icon: ShoppingCart },
       { name: "Orders", href: "/dashboard/orders", icon: ClipboardList },
       { name: "Tables", href: "/dashboard/table", icon: Table2 },
-      { name: "Kitchen", href: "/kitchen", icon: ChefHat },
+      { name: "Kitchen", href: "/dashboard/kitchen", icon: ChefHat },
     ],
   },
   {
     title: "MANAGEMENT",
     items: [
-      { name: "Menu Management", href: "/menu", icon: UtensilsCrossed },
-      { name: "Inventory", href: "/inventory", icon: Package },
-      { name: "Staff", href: "/staff", icon: Users },
-      { name: "Reports", href: "/reports", icon: BarChart3 },
+      { name: "Menu Management", href: "/dashboard/menu", icon: UtensilsCrossed },
+      { name: "Inventory", href: "/dashboard/inventory", icon: Package },
+      { name: "Staff", href: "/dashboard/staff", icon: Users },
+      { name: "Reports", href: "/dashboard/reports", icon: BarChart3 },
     ],
   },
 ];
