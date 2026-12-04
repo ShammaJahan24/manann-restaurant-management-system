@@ -24,7 +24,7 @@ const navigation = [
     title: "MAIN MENU",
     items: [
     { name: "Dashboard", href: "/", icon: LayoutDashboard },
-     { name: "POS System", href: "/dashboard/pos", icon: ShoppingCart },
+     { name: "Food", href: "/dashboard/pos", icon: ShoppingCart },
       { name: "Orders", href: "/dashboard/orders", icon: ClipboardList },
       { name: "Tables", href: "/dashboard/table", icon: Table2 },
       { name: "Kitchen", href: "/dashboard/kitchen", icon: ChefHat },
@@ -144,18 +144,6 @@ export default function Sidebar({ isOpen, onClose }) {
                       />
 
                       <span className="flex-1">{item.name}</span>
-
-                      {item.name === "Orders" && (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold transition-colors duration-300 ${
-                            active
-                              ? "bg-white/20 text-white"
-                              : "bg-[#F06449]/15 text-[#F28A75] group-hover:bg-[#F06449]/25"
-                          }`}
-                        >
-                          8
-                        </span>
-                      )}
 
                       <ChevronRight
                         size={15}

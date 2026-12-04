@@ -1,4 +1,4 @@
-import POSClient from "@/src/components/pos/POSClient";
+import POSClient from "@/src/components/food/FoodClient";
 
 export default function POSPage() {
   return <POSClient />;

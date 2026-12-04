@@ -20,7 +20,8 @@ import {
   Clock3,
 } from "lucide-react";
 
-import { categories, products } from "@/src/data/posData";
+import { useOrders } from "@/src/context/OrderContext";
+import { useMenu } from "@/src/context/MenuContext";
 
 const formatPrice = (amount) =>
   `Rs. ${Number(amount || 0).toLocaleString("en-US")}`;
@@ -32,7 +33,7 @@ function ProductCard({ product, onAdd, quantity }) {
     <article className="group overflow-hidden rounded-2xl border border-[#F1E3DE] bg-white transition-all duration-300 hover:-translate-y-1 hover:border-[#F16B62]/40 hover:shadow-xl hover:shadow-[#87434D]/[0.06]">
       {/* Product Image */}
       <div className="relative h-40 overflow-hidden bg-[#FFF5F0] sm:h-44">
-        {!imageError ? (
+        {product.image && !imageError ? (
           <Image
             src={product.image}
             alt={product.name}
@@ -91,6 +92,22 @@ function ProductCard({ product, onAdd, quantity }) {
 }
 
 export default function POSClient() {
+  const { addOrder } = useOrders();
+  const {
+    menuItems,
+    categories: menuCategories,
+    loaded: menuLoaded,
+  } = useMenu();
+
+  const posCategories = useMemo(
+    () => [
+      "All",
+      ...menuCategories
+        .filter((category) => category.name !== "All Items")
+        .map((category) => category.name),
+    ],
+    [menuCategories]
+  );
   const [activeCategory, setActiveCategory] = useState("All");
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState([]);
@@ -100,21 +117,31 @@ export default function POSClient() {
   const [showCheckout, setShowCheckout] = useState(false);
   const [completedOrder, setCompletedOrder] = useState(null);
 
+  // If a category was removed from Menu Management, fall back to "All"
+  // during render instead of synchronously updating state in an effect.
+  const effectiveCategory = posCategories.includes(activeCategory)
+    ? activeCategory
+    : "All";
+
+  const availableProducts = useMemo(
+    () => menuItems.filter((product) => product.available !== false),
+    [menuItems]
+  );
+
   const filteredProducts = useMemo(() => {
     const searchValue = search.trim().toLowerCase();
 
-    return products.filter((product) => {
+    return availableProducts.filter((product) => {
       const matchesCategory =
-        activeCategory === "All" ||
-        product.category === activeCategory;
+        effectiveCategory === "All" || product.category === effectiveCategory;
 
       const matchesSearch =
-        product.name.toLowerCase().includes(searchValue) ||
-        product.category.toLowerCase().includes(searchValue);
+        (product.name || "").toLowerCase().includes(searchValue) ||
+        (product.category || "").toLowerCase().includes(searchValue);
 
       return matchesCategory && matchesSearch;
     });
-  }, [activeCategory, search]);
+  }, [availableProducts, effectiveCategory, search]);
 
   const cartCount = cart.reduce(
     (total, item) => total + item.quantity,
@@ -167,22 +194,47 @@ export default function POSClient() {
     );
   };
 
-  const handleCheckout = () => {
+  const updateItemNote = (productId, notes) => {
+    setCart((currentCart) =>
+      currentCart.map((item) =>
+        item.id === productId ? { ...item, notes } : item
+      )
+    );
+  };
+
+  const handleCheckout = async () => {
     if (cart.length === 0) return;
 
-    setCompletedOrder({
-      items: cart,
-      subtotal,
-      tax,
-      total,
-      orderType,
-      paymentMethod,
-      tableNumber: orderType === "Dine In" ? tableNumber : null,
-      itemCount: cartCount,
-    });
+    try {
+      const savedOrder = await addOrder({
+        items: cart,
+        subtotal,
+        tax,
+        total,
+        orderType,
+        paymentMethod,
+        tableNumber: orderType === "Dine In" ? tableNumber : null,
+      });
 
-    setCart([]);
-    setShowCheckout(false);
+      setCompletedOrder({
+        id: savedOrder.id,
+        orderNumber: savedOrder.orderNumber || `#${savedOrder.id}`,
+        items: cart,
+        subtotal,
+        tax,
+        total,
+        orderType,
+        paymentMethod,
+        tableNumber: orderType === "Dine In" ? tableNumber : null,
+        itemCount: cartCount,
+      });
+
+      setCart([]);
+      setShowCheckout(false);
+    } catch (error) {
+      console.error("Order creation failed:", error);
+      window.alert(error.message || "Could not create the order. Please try again.");
+    }
   };
 
   const closeConfirmation = () => {
@@ -238,13 +290,13 @@ export default function POSClient() {
 
           {/* Categories */}
           <div className="flex gap-2 overflow-x-auto pb-2">
-            {categories.map((category) => (
+            {posCategories.map((category) => (
               <button
                 key={category}
                 type="button"
                 onClick={() => setActiveCategory(category)}
                 className={`shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold transition-all duration-200 ${
-                  activeCategory === category
+                  effectiveCategory === category
                     ? "bg-[#F16B62] text-white shadow-md shadow-[#F16B62]/20"
                     : "border border-[#F1E3DE] bg-white text-[#98777A] hover:border-[#F16B62]/40 hover:bg-[#FFF5F0] hover:text-[#F16B62]"
                 }`}
@@ -261,7 +313,7 @@ export default function POSClient() {
                 Menu Items
               </h2>
               <p className="mt-1 text-xs text-[#AD9293]">
-                Showing {filteredProducts.length} of {products.length} items
+                Showing {filteredProducts.length} of {availableProducts.length} available items
               </p>
             </div>
 
@@ -271,7 +323,11 @@ export default function POSClient() {
           </div>
 
           {/* Product Grid */}
-          {filteredProducts.length > 0 ? (
+          {!menuLoaded ? (
+            <div className="rounded-2xl border border-dashed border-[#EBD8D2] bg-white py-16 text-center text-xs text-[#AD9293]">
+              Loading menu...
+            </div>
+          ) : filteredProducts.length > 0 ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 md:grid-cols-3 2xl:grid-cols-4">
               {filteredProducts.map((product) => {
                 const cartItem = cart.find(
@@ -451,6 +507,13 @@ export default function POSClient() {
                         <Plus size={12} />
                       </button>
                     </div>
+                    <input
+                      type="text"
+                      value={item.notes || ""}
+                      onChange={(event) => updateItemNote(item.id, event.target.value)}
+                      placeholder="Special note (optional)"
+                      className="mt-2 w-full rounded-lg border border-[#F1E3DE] px-2.5 py-1.5 text-[11px] text-[#87434D] outline-none placeholder:text-[#C2A9A8] focus:border-[#F16B62]"
+                    />
                   </div>
 
                   <div className="shrink-0 text-right">

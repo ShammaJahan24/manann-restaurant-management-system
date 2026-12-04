@@ -16,23 +16,25 @@ import {
   MapPin,
   CreditCard,
   CalendarDays,
+  Trash2,
 } from "lucide-react";
 
-import { ordersData } from "@/src/data/ordersData";
+import { useOrders } from "@/src/context/OrderContext";
 
 const statusStyles = {
-  Pending: "bg-amber-50 text-amber-700 border-amber-100",
+  New: "bg-sky-50 text-sky-700 border-sky-100",
+  Confirmed: "bg-amber-50 text-amber-700 border-amber-100",
+  "Sent to Kitchen": "bg-violet-50 text-violet-700 border-violet-100",
   Preparing: "bg-blue-50 text-blue-700 border-blue-100",
-  Completed: "bg-emerald-50 text-emerald-700 border-emerald-100",
+  Ready: "bg-emerald-50 text-emerald-700 border-emerald-100",
+  "Served / Picked Up": "bg-teal-50 text-teal-700 border-teal-100",
+  Completed: "bg-green-50 text-green-700 border-green-100",
   Cancelled: "bg-rose-50 text-rose-600 border-rose-100",
 };
 
 const statusOptions = [
-  "All Status",
-  "Pending",
-  "Preparing",
-  "Completed",
-  "Cancelled",
+  "All Status", "New", "Confirmed", "Sent to Kitchen", "Preparing",
+  "Ready", "Served / Picked Up", "Completed", "Cancelled",
 ];
 
 function formatPrice(value) {
@@ -209,6 +211,52 @@ function OrderDetailsModal({ order, onClose, onStatusChange }) {
             </div>
           </div>
 
+          {/* Payment Status */}
+          <div className="rounded-2xl border border-[#F0E5E0] bg-white p-5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#AD9293]">Payment Status</p>
+            <p className="mt-2 text-sm font-bold text-[#49383A]">{order.paymentStatus || "Unpaid"}</p>
+          </div>
+
+          {/* Order Progress History */}
+          <div className="rounded-2xl border border-[#F0E5E0] bg-white p-5">
+            <h3 className="mb-4 font-bold text-[#49383A]">Order Progress History</h3>
+            <div className="space-y-3">
+              {(order.statusHistory || []).map((entry, index) => (
+                <div key={`${entry.status}-${entry.changedAt || index}`} className="flex items-start gap-3">
+                  <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[#F16B62]" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-[#49383A]">{entry.status}</p>
+                    {entry.note && <p className="mt-0.5 text-xs text-[#AD9293]">{entry.note}</p>}
+                    {entry.displayTime && <p className="mt-1 text-[11px] text-[#B9A6A3]">{entry.displayTime}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Payment Status */}
+          <div className="rounded-2xl border border-[#F0E5E0] bg-white p-5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#AD9293]">Payment Status</p>
+            <p className="mt-2 text-sm font-bold text-[#49383A]">{order.paymentStatus || "Unpaid"}</p>
+          </div>
+
+          {/* Order Progress History */}
+          <div className="rounded-2xl border border-[#F0E5E0] bg-white p-5">
+            <h3 className="mb-4 font-bold text-[#49383A]">Order Progress History</h3>
+            <div className="space-y-3">
+              {(order.statusHistory || []).map((entry, index) => (
+                <div key={`${entry.status}-${entry.changedAt || index}`} className="flex items-start gap-3">
+                  <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[#F16B62]" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-[#49383A]">{entry.status}</p>
+                    {entry.note && <p className="mt-0.5 text-xs text-[#AD9293]">{entry.note}</p>}
+                    {entry.displayTime && <p className="mt-1 text-[11px] text-[#B9A6A3]">{entry.displayTime}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* Status Update */}
           <div className="rounded-2xl border border-[#F0E5E0] bg-white p-5">
             <label
@@ -234,7 +282,7 @@ function OrderDetailsModal({ order, onClose, onStatusChange }) {
             </select>
 
             <p className="mt-2 text-xs text-[#AD9293]">
-              This is a demo status update. Changes are not saved to a server.
+              Status changes are shared with the Kitchen and counter screens.
             </p>
           </div>
         </div>
@@ -255,18 +303,25 @@ function OrderDetailsModal({ order, onClose, onStatusChange }) {
 
 // Main Orders Component
 export default function OrdersClient() {
-  const [orders, setOrders] = useState(ordersData);
+  const { orders, updateOrderStatus, clearAllOrders } = useOrders();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All Status");
   const [typeFilter, setTypeFilter] = useState("All Types");
+  const [dateFilter, setDateFilter] = useState("");
   const [selectedOrderId, setSelectedOrderId] = useState(null);
 
   // Search and Filter Orders
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
+      const query = search.trim().toLowerCase();
       const searchMatch =
-        order.id.toLowerCase().includes(search.toLowerCase()) ||
-        order.customer.toLowerCase().includes(search.toLowerCase());
+        String(order.id || "").toLowerCase().includes(query) ||
+        String(order.orderNumber || "").toLowerCase().includes(query) ||
+        String(order.customer || "").toLowerCase().includes(query);
+      const orderDate = order.createdAt
+        ? new Date(order.createdAt).toISOString().slice(0, 10)
+        : "";
+      const dateMatch = !dateFilter || orderDate === dateFilter;
 
       const statusMatch =
         statusFilter === "All Status" ||
@@ -276,15 +331,15 @@ export default function OrdersClient() {
         typeFilter === "All Types" ||
         order.type === typeFilter;
 
-      return searchMatch && statusMatch && typeMatch;
+      return searchMatch && statusMatch && typeMatch && dateMatch;
     });
-  }, [orders, search, statusFilter, typeFilter]);
+  }, [orders, search, statusFilter, typeFilter, dateFilter]);
 
   // Dynamic Statistics
   const stats = useMemo(() => {
     return {
       total: orders.length,
-      pending: orders.filter((order) => order.status === "Pending").length,
+      pending: orders.filter((order) => ["New", "Confirmed", "Sent to Kitchen"].includes(order.status)).length,
       preparing: orders.filter((order) => order.status === "Preparing").length,
       completed: orders.filter((order) => order.status === "Completed").length,
     };
@@ -294,15 +349,19 @@ export default function OrdersClient() {
   const selectedOrder =
     orders.find((order) => order.id === selectedOrderId) || null;
 
-  // Update Order Status
-  const updateOrderStatus = (orderId, newStatus) => {
-    setOrders((currentOrders) =>
-      currentOrders.map((order) =>
-        order.id === orderId
-          ? { ...order, status: newStatus }
-          : order
-      )
+  const handleDeleteAllOrders = async () => {
+    if (orders.length === 0) return;
+    const confirmed = window.confirm(
+      `Delete all ${orders.length} orders? This will also remove all matching Kitchen tickets. This action cannot be undone.`
     );
+    if (!confirmed) return;
+    try {
+      await clearAllOrders();
+      setSelectedOrderId(null);
+      clearFilters();
+    } catch (error) {
+      window.alert(error.message || "Could not delete all orders.");
+    }
   };
 
   // Reset Filters
@@ -310,6 +369,7 @@ export default function OrdersClient() {
     setSearch("");
     setStatusFilter("All Status");
     setTypeFilter("All Types");
+    setDateFilter("");
   };
 
   return (
@@ -332,9 +392,19 @@ export default function OrdersClient() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-[#F0E5E0] bg-white px-4 py-3 text-sm text-[#887777] shadow-sm">
-          <CalendarDays size={17} className="text-[#F16B62]" />
-          <span>Today · 23 Nov 2026</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 rounded-xl border border-[#F0E5E0] bg-white px-4 py-3 text-sm text-[#887777] shadow-sm">
+            <CalendarDays size={17} className="text-[#F16B62]" />
+            <span>Order History</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleDeleteAllOrders}
+            disabled={orders.length === 0}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Trash2 size={16} /> Delete All Orders
+          </button>
         </div>
       </div>
 
@@ -396,7 +466,7 @@ export default function OrdersClient() {
           </div>
 
           {/* Search and Filters */}
-          <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_190px_170px_auto]">
+          <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_190px_170px_170px_auto]">
 
             {/* Search */}
             <div className="relative">
@@ -409,7 +479,7 @@ export default function OrdersClient() {
                 type="text"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search order ID or customer..."
+                placeholder="Search order number or customer..."
                 className="w-full rounded-xl border border-[#EADBD5] bg-[#FFFAF8] py-3 pl-10 pr-4 text-sm text-[#49383A] outline-none transition placeholder:text-[#B9A6A3] focus:border-[#F16B62] focus:ring-2 focus:ring-[#F16B62]/10"
               />
             </div>
@@ -439,6 +509,24 @@ export default function OrdersClient() {
               <option value="Delivery">Delivery</option>
             </select>
 
+            {/* Date Filter */}
+            <input
+              type="date"
+              value={dateFilter}
+              onChange={(event) => setDateFilter(event.target.value)}
+              aria-label="Filter orders by date"
+              className="rounded-xl border border-[#EADBD5] bg-[#FFFAF8] px-3 py-3 text-sm text-[#49383A] outline-none focus:border-[#F16B62]"
+            />
+
+            {/* Date Filter */}
+            <input
+              type="date"
+              value={dateFilter}
+              onChange={(event) => setDateFilter(event.target.value)}
+              aria-label="Filter orders by date"
+              className="rounded-xl border border-[#EADBD5] bg-[#FFFAF8] px-3 py-3 text-sm text-[#49383A] outline-none focus:border-[#F16B62]"
+            />
+
             {/* Reset */}
             <button
               onClick={clearFilters}
@@ -452,13 +540,15 @@ export default function OrdersClient() {
 
         {/* Responsive Table */}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[950px] text-left">
+          <table className="w-full min-w-[1080px] text-left">
             <thead>
               <tr className="bg-[#FFFAF8] text-[11px] uppercase tracking-wider text-[#AD9293]">
                 <th className="px-6 py-4 font-semibold">Order ID</th>
                 <th className="px-6 py-4 font-semibold">Customer</th>
                 <th className="px-6 py-4 font-semibold">Order Type</th>
                 <th className="px-6 py-4 font-semibold">Amount</th>
+                <th className="px-6 py-4 font-semibold">Payment</th>
+                <th className="px-6 py-4 font-semibold">Payment</th>
                 <th className="px-6 py-4 font-semibold">Date & Time</th>
                 <th className="px-6 py-4 font-semibold">Status</th>
                 <th className="px-6 py-4 text-center font-semibold">Action</th>
@@ -474,7 +564,7 @@ export default function OrdersClient() {
                   {/* Order ID */}
                   <td className="px-6 py-4">
                     <span className="text-sm font-bold text-[#87434D]">
-                      {order.id}
+                      {order.orderNumber || `#${order.id}`}
                     </span>
 
                     <p className="mt-1 text-xs text-[#AD9293]">
@@ -507,6 +597,18 @@ export default function OrdersClient() {
                   {/* Amount */}
                   <td className="px-6 py-4 text-sm font-bold text-[#49383A]">
                     {formatPrice(order.amount)}
+                  </td>
+
+                  {/* Payment Status */}
+                  <td className="px-6 py-4">
+                    <p className="text-xs font-semibold text-[#49383A]">{order.paymentStatus || "Unpaid"}</p>
+                    <p className="mt-1 text-xs text-[#AD9293]">{order.payment}</p>
+                  </td>
+
+                  {/* Payment Status */}
+                  <td className="px-6 py-4">
+                    <p className="text-xs font-semibold text-[#49383A]">{order.paymentStatus || "Unpaid"}</p>
+                    <p className="mt-1 text-xs text-[#AD9293]">{order.payment}</p>
                   </td>
 
                   {/* Date and Time */}
@@ -568,7 +670,7 @@ export default function OrdersClient() {
               {/* Empty State */}
               {filteredOrders.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-6 py-16 text-center">
+                  <td colSpan={8} className="px-6 py-16 text-center">
                     <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FFF0EC] text-[#F16B62]">
                       <Search size={24} />
                     </div>

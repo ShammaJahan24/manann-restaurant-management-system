@@ -16,9 +16,10 @@ import {
   ArrowRight,
   Eye,
   X,
+  Trash2,
 } from "lucide-react";
 
-import { kitchenOrders } from "@/src/data/kitchenData";
+import { useOrders } from "@/src/context/OrderContext";
 
 const statusStyles = {
   New: "bg-blue-50 text-blue-700 border-blue-200",
@@ -39,11 +40,16 @@ function getNextAction(status) {
   if (status === "New") return "Accept Order";
   if (status === "Accepted") return "Start Preparing";
   if (status === "Preparing") return "Mark as Ready";
-  return "Completed";
+  return "Ready";
 }
 
 export default function KitchenClient() {
-  const [orders, setOrders] = useState(kitchenOrders);
+  const {
+    kitchenOrders: orders,
+    updateKitchenStatus,
+    toggleKitchenItem,
+    clearAllOrders,
+  } = useOrders();
   const [activeFilter, setActiveFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -60,7 +66,7 @@ export default function KitchenClient() {
     return orders.filter((order) => {
       const matchesSearch =
         order.orderNumber.toLowerCase().includes(search.toLowerCase()) ||
-        order.customer.toLowerCase().includes(search.toLowerCase()) ||
+        (order.customer || "").toLowerCase().includes(search.toLowerCase()) ||
         order.id.toLowerCase().includes(search.toLowerCase());
 
       const matchesStatus =
@@ -70,76 +76,80 @@ export default function KitchenClient() {
     });
   }, [orders, search, activeFilter]);
 
-  function updateStatus(orderId) {
-    setOrders((previousOrders) =>
-      previousOrders.map((order) => {
-        if (order.id !== orderId) return order;
-
-        const updatedStatus = nextStatus[order.status];
-
-        if (!updatedStatus) return order;
-
-        return {
-          ...order,
-          status: updatedStatus,
-          items: updatedStatus === "Ready"
-            ? order.items.map((item) => ({
-                ...item,
-                completed: true,
-              }))
-            : order.items,
-        };
-      })
+  async function handleDeleteAllKitchenOrders() {
+    if (orders.length === 0) return;
+    const confirmed = window.confirm(
+      `Delete all ${orders.length} active Kitchen tickets and their matching Orders records? This action cannot be undone.`
     );
-
-    setSelectedOrder((previous) => {
-      if (!previous || previous.id !== orderId) return previous;
-
-      const updatedStatus = nextStatus[previous.status];
-
-      if (!updatedStatus) return previous;
-
-      return {
-        ...previous,
-        status: updatedStatus,
-        items: updatedStatus === "Ready"
-          ? previous.items.map((item) => ({
-              ...item,
-              completed: true,
-            }))
-          : previous.items,
-      };
-    });
+    if (!confirmed) return;
+    try {
+      await clearAllOrders();
+      setSelectedOrder(null);
+      setActiveFilter("All");
+      setSearch("");
+    } catch (error) {
+      window.alert(error.message || "Could not delete all kitchen orders.");
+    }
   }
 
-  function toggleItem(orderId, itemId) {
-    setOrders((previousOrders) =>
-      previousOrders.map((order) => {
-        if (order.id !== orderId) return order;
+  async function updateStatus(orderId) {
+    const currentOrder = orders.find((order) => order.id === orderId);
+    if (!currentOrder) return;
+
+    const updatedStatus = nextStatus[currentOrder.status];
+    if (!updatedStatus) return;
+
+    try {
+      await updateKitchenStatus(orderId, updatedStatus);
+
+      setSelectedOrder((previous) => {
+        if (!previous || previous.id !== orderId) return previous;
 
         return {
-          ...order,
-          items: order.items.map((item) =>
+          ...previous,
+          status: updatedStatus,
+          items:
+            updatedStatus === "Ready"
+              ? previous.items.map((item) => ({
+                  ...item,
+                  completed: true,
+                }))
+              : previous.items,
+        };
+      });
+    } catch (error) {
+      console.error("Kitchen status update failed:", error);
+      window.alert(error.message || "Could not update kitchen status.");
+    }
+  }
+
+  async function toggleItem(orderId, itemId) {
+    const currentOrder = orders.find((order) => order.id === orderId);
+    const currentItem = currentOrder?.items.find(
+      (item) => item.id === itemId
+    );
+
+    if (!currentItem) return;
+
+    try {
+      await toggleKitchenItem(orderId, itemId);
+
+      setSelectedOrder((previous) => {
+        if (!previous || previous.id !== orderId) return previous;
+
+        return {
+          ...previous,
+          items: previous.items.map((item) =>
             item.id === itemId
               ? { ...item, completed: !item.completed }
               : item
           ),
         };
-      })
-    );
-
-    setSelectedOrder((previous) => {
-      if (!previous || previous.id !== orderId) return previous;
-
-      return {
-        ...previous,
-        items: previous.items.map((item) =>
-          item.id === itemId
-            ? { ...item, completed: !item.completed }
-            : item
-        ),
-      };
-    });
+      });
+    } catch (error) {
+      console.error("Kitchen item update failed:", error);
+      window.alert(error.message || "Could not update item status.");
+    }
   }
 
   const summaryCards = [
@@ -196,9 +206,19 @@ export default function KitchenClient() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600 shadow-sm">
-          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-green-500" />
-          Kitchen is Active
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600 shadow-sm">
+            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-green-500" />
+            Kitchen is Active
+          </div>
+          <button
+            type="button"
+            onClick={handleDeleteAllKitchenOrders}
+            disabled={orders.length === 0}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Trash2 size={16} /> Delete All Tickets
+          </button>
         </div>
       </div>
 
@@ -314,7 +334,7 @@ export default function KitchenClient() {
                         ORDER NUMBER
                       </p>
                       <h3 className="mt-1 text-xl font-bold text-gray-900">
-                        {order.orderNumber}
+                        {order.orderNumber || `#${order.id}`}
                       </h3>
                     </div>
 
