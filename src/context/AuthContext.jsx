@@ -22,6 +22,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
 
+  // Initialize authentication
   useEffect(() => {
     let cancelled = false;
 
@@ -29,7 +30,10 @@ export function AuthProvider({ children }) {
       if (cancelled) return;
 
       initializeAuth();
-      setUser(getCurrentUser());
+
+      const currentUser = getCurrentUser();
+
+      setUser(currentUser);
       setReady(true);
     });
 
@@ -38,16 +42,25 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  // Login
   const signIn = (email, password) => {
     const loggedInUser = loginUser(email, password);
+
     setUser(loggedInUser);
+
     return loggedInUser;
   };
 
+  // Signup
   const signUp = (details) => {
-    return signupUser(details);
+    const newUser = signupUser(details);
+
+    setUser(newUser);
+
+    return newUser;
   };
 
+  // Logout
   const signOut = () => {
     logoutUser();
     setUser(null);
@@ -55,18 +68,27 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, ready, signIn, signUp, signOut }}
+      value={{
+        user,
+        ready,
+        signIn,
+        signUp,
+        signOut,
+      }}
     >
       {children}
     </AuthContext.Provider>
   );
 }
 
+// Custom Auth Hook
 export function useAuth() {
   const context = useContext(AuthContext);
 
   if (!context) {
-    throw new Error("useAuth must be used inside AuthProvider");
+    throw new Error(
+      "useAuth must be used inside AuthProvider"
+    );
   }
 
   return context;

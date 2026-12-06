@@ -10,6 +10,13 @@ export const ROLES = {
   KITCHEN: "Kitchen Staff",
 };
 
+const SIGNUP_ROLES = [
+  ROLES.MANAGER,
+  ROLES.CASHIER,
+  ROLES.WAITER,
+  ROLES.KITCHEN,
+];
+
 const ADMIN_USER = {
   id: "mannan-admin-owner",
   name: "Restaurant Administrator",
@@ -27,7 +34,7 @@ export function initializeAuth() {
   );
 
   const adminExists = users.some(
-    (user) => user.email === ADMIN_USER.email
+    (user) => user.email.toLowerCase() === ADMIN_USER.email
   );
 
   if (!adminExists) {
@@ -50,11 +57,14 @@ export function getCurrentUser() {
       localStorage.getItem(USERS_KEY) || "[]"
     );
 
-    return (
-      users.find(
-        (user) => user.id === session.id && user.active
-      ) || null
+    const user = users.find(
+      (user) => user.id === session.id && user.active
     );
+
+    if (!user) return null;
+
+    const { password, ...safeUser } = user;
+    return safeUser;
   } catch {
     return null;
   }
@@ -91,14 +101,70 @@ export function loginUser(email, password) {
   return safeUser;
 }
 
+export function signupUser(details) {
+  if (typeof window === "undefined") {
+    throw new Error("Registration is unavailable.");
+  }
+
+  initializeAuth();
+
+  const { name, email, password, role } = details;
+
+  if (!name?.trim() || !email?.trim() || !password || !role) {
+    throw new Error("Please complete all fields.");
+  }
+
+  if (!SIGNUP_ROLES.includes(role)) {
+    throw new Error("Please select a valid staff role.");
+  }
+
+  if (password.length < 8) {
+    throw new Error("Password must contain at least 8 characters.");
+  }
+
+  const users = JSON.parse(
+    localStorage.getItem(USERS_KEY) || "[]"
+  );
+
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const existingUser = users.find(
+    (user) => user.email.toLowerCase() === normalizedEmail
+  );
+
+  if (existingUser) {
+    throw new Error("An account with this email already exists.");
+  }
+
+  const newUser = {
+    id: globalThis.crypto.randomUUID(),
+    name: name.trim(),
+    email: normalizedEmail,
+    password,
+    role,
+    active: true,
+    createdAt: new Date().toISOString(),
+  };
+
+  users.push(newUser);
+
+  localStorage.setItem(USERS_KEY, JSON.stringify(users));
+
+  // Automatically sign in after registration
+  localStorage.setItem(
+    AUTH_KEY,
+    JSON.stringify({ id: newUser.id })
+  );
+
+  const { password: _, ...safeUser } = newUser;
+
+  return safeUser;
+}
+
 export function logoutUser() {
   if (typeof window !== "undefined") {
     localStorage.removeItem(AUTH_KEY);
   }
-}
-
-export function signupUser(details) {
-  throw new Error("Signup is not available yet.");
 }
 
 export function getHomeRoute(role) {

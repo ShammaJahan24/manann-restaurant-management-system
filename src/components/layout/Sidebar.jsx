@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -18,13 +18,14 @@ import {
   X,
   ChevronRight,
 } from "lucide-react";
+import { useAuth } from "@/src/context/AuthContext";
 
 const navigation = [
   {
     title: "MAIN MENU",
     items: [
-    { name: "Dashboard", href: "/", icon: LayoutDashboard },
-     { name: "Food", href: "/dashboard/pos", icon: ShoppingCart },
+      { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+      { name: "Food", href: "/dashboard/pos", icon: ShoppingCart },
       { name: "Orders", href: "/dashboard/orders", icon: ClipboardList },
       { name: "Tables", href: "/dashboard/table", icon: Table2 },
       { name: "Kitchen", href: "/dashboard/kitchen", icon: ChefHat },
@@ -43,6 +44,15 @@ const navigation = [
 
 export default function Sidebar({ isOpen, onClose }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { signOut } = useAuth();
+
+  const handleLogout = () => {
+    signOut();
+    onClose?.();
+    router.replace("/login");
+    router.refresh();
+  };
 
   return (
     <>
@@ -50,9 +60,7 @@ export default function Sidebar({ isOpen, onClose }) {
       <div
         onClick={onClose}
         className={`fixed inset-0 z-40 bg-[#172126]/60 backdrop-blur-sm transition-opacity duration-300 lg:hidden ${
-          isOpen
-            ? "visible opacity-100"
-            : "invisible opacity-0"
+          isOpen ? "visible opacity-100" : "invisible opacity-0"
         }`}
       />
 
@@ -69,7 +77,7 @@ export default function Sidebar({ isOpen, onClose }) {
         {/* Logo */}
         <div className="flex h-[76px] shrink-0 items-center justify-between border-b border-white/10 px-5">
           <Link
-            href="/"
+            href="/dashboard"
             onClick={onClose}
             className="group flex items-center gap-3"
           >
@@ -112,8 +120,8 @@ export default function Sidebar({ isOpen, onClose }) {
                 {section.items.map((item) => {
                   const Icon = item.icon;
                   const active =
-                    item.href === "/"
-                      ? pathname === "/"
+                    item.href === "/dashboard"
+                      ? pathname === "/dashboard"
                       : pathname === item.href ||
                         pathname.startsWith(`${item.href}/`);
 
@@ -128,7 +136,6 @@ export default function Sidebar({ isOpen, onClose }) {
                           : "text-gray-400 hover:translate-x-1 hover:bg-white/[0.07] hover:text-white"
                       }`}
                     >
-                      {/* Active indicator */}
                       {active && (
                         <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-white/80" />
                       )}
@@ -179,8 +186,10 @@ export default function Sidebar({ isOpen, onClose }) {
             <span>Settings</span>
           </Link>
 
+          {/* Logout */}
           <button
             type="button"
+            onClick={handleLogout}
             className="group mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-[13px] font-medium text-gray-400 transition-all duration-300 hover:translate-x-1 hover:bg-red-500/10 hover:text-red-300"
           >
             <LogOut
