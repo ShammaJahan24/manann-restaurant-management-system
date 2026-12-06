@@ -1,7 +1,10 @@
 
 import "./globals.css";
+
+import { AuthProvider } from "@/src/context/AuthContext";
 import { OrderProvider } from "@/src/context/OrderContext";
 import { MenuProvider } from "@/src/context/MenuContext";
+
 export const metadata = {
   title: "Mannan Restaurant | Management System",
   description:
@@ -12,9 +15,13 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body className="antialiased">
-        <MenuProvider>
-          <OrderProvider>{children}</OrderProvider>
-        </MenuProvider>
+        <AuthProvider>
+          <MenuProvider>
+            <OrderProvider>
+              {children}
+            </OrderProvider>
+          </MenuProvider>
+        </AuthProvider>
       </body>
     </html>
   );
